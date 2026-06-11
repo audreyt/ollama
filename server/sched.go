@@ -528,6 +528,14 @@ func (s *Scheduler) load(req *LlmRequest, systemInfo ml.SystemInfo, gpus []ml.De
 				return false
 			}
 
+			// Diffusion models denoise a whole canvas per decode and keep
+			// per-request self-conditioning state on the model object, so
+			// parallel slots are not safe.
+			if arch := f.KV().Architecture(); arch == "diffusion-gemma" && numParallel != 1 {
+				numParallel = 1
+				slog.Warn("model architecture does not currently support parallel requests", "architecture", arch)
+			}
+
 			predictedCtx := effectiveLlamaServerContext(req.opts.NumCtx, f, numParallel)
 			predicted := llm.PredictServerVRAM(req.model.ModelPath, f, predictedCtx)
 			loadGpus, launchOpts = selectLlamaServerPlacement(systemInfo, gpus, predicted, req.opts)
