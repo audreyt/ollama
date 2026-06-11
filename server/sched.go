@@ -531,9 +531,21 @@ func (s *Scheduler) load(req *LlmRequest, systemInfo ml.SystemInfo, gpus []ml.De
 			// Diffusion models denoise a whole canvas per decode and keep
 			// per-request self-conditioning state on the model object, so
 			// parallel slots are not safe.
-			if arch := f.KV().Architecture(); arch == "diffusion-gemma" && numParallel != 1 {
-				numParallel = 1
-				slog.Warn("model architecture does not currently support parallel requests", "architecture", arch)
+			if arch := f.KV().Architecture(); arch == "diffusion-gemma" {
+				if numParallel != 1 {
+					numParallel = 1
+					slog.Warn("model architecture does not currently support parallel requests", "architecture", arch)
+				}
+				// llama-server decodes [prompt | canvas] in one non-causal
+				// ubatch sized from the context, and its compute buffers
+				// scale with n_ubatch * n_vocab, so a vram-based default
+				// context (up to the full training context) makes every
+				// denoise step pathologically slow. Cap the context instead
+				// of trusting the autoregressive sizing heuristics.
+				if req.opts.NumCtx > 8192 {
+					slog.Warn("capping context length for diffusion model", "architecture", arch, "requested", req.opts.NumCtx, "num_ctx", 8192)
+					req.opts.NumCtx = 8192
+				}
 			}
 
 			predictedCtx := effectiveLlamaServerContext(req.opts.NumCtx, f, numParallel)
