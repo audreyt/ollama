@@ -115,6 +115,16 @@ include(FetchContent)
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/../../LLAMA_CPP_VERSION" LLAMA_CPP_GIT_TAG)
 string(STRIP "${LLAMA_CPP_GIT_TAG}" LLAMA_CPP_GIT_TAG)
 
+# dg-preview pin override: this branch builds against the audreyt/llama.cpp
+# `dg-preview` branch (PR ggml-org/llama.cpp#24423 diffusion core +
+# tools/server block-diffusion mode + the llama/compat hooks already baked
+# in; LLAMA_CPP_VERSION holds its tip commit). The pinned tree is already
+# patched, so apply-patch.cmake detects "already applied" and skips.
+# Revert this default (and LLAMA_CPP_VERSION) to ggml-org when upstream
+# ships diffusion serving. See docs/dg-preview-build.md.
+set(LLAMA_CPP_GIT_REPOSITORY "https://github.com/audreyt/llama.cpp.git"
+    CACHE STRING "Git repository to fetch llama.cpp from")
+
 # Allow local source override via environment variable (like OLLAMA_MLX_SOURCE)
 if(DEFINED ENV{OLLAMA_LLAMA_CPP_SOURCE})
     get_filename_component(_src "$ENV{OLLAMA_LLAMA_CPP_SOURCE}" ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
@@ -179,7 +189,7 @@ set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
 
 FetchContent_Declare(
     llama_cpp
-    GIT_REPOSITORY "https://github.com/ggml-org/llama.cpp.git"
+    GIT_REPOSITORY "${LLAMA_CPP_GIT_REPOSITORY}"
     GIT_TAG ${LLAMA_CPP_GIT_TAG}
     GIT_SHALLOW TRUE
     ${_ollama_compat_patch_cmd}
